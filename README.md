@@ -387,3 +387,85 @@ IPC = 0.8
 \\]
 
 This gives you a way to measure real improvements when you modify your processor architecture.
+
+## ENQCMD — Communication with Hardware Accelerators
+
+Reference: Chapter 2, PDF pages 60–64; Chapter 3, pages 85–88.
+
+Intel describes instructions that allow software to submit commands to hardware devices through special memory-mapped registers.
+
+This is particularly relevant because you are developing multiple types of hardware controllers.
+
+Imagine the CPU submitting an operation to an NPU without performing the entire computation itself.
+
+Diagram labels: CPU, Command queue, System interconnect, GPU, NPU, Network controller, Storage controller.
+
+You could introduce a custom instruction:
+
+```text
+DEVICE_SEND R1, R2
+```
+
+Where:
+
+- R1 contains the device address.
+- R2 points to a command descriptor in memory.
+
+### Example command descriptor
+
+| Field               | Size    |
+| ------------------- | ------- |
+| Operation code      | 8 bits  |
+| Device ID           | 8 bits  |
+| Flags               | 16 bits |
+| Source address      | 32 bits |
+| Destination address | 32 bits |
+| Data length         | 32 bits |
+
+A command descriptor could instruct your NPU to perform matrix multiplication, or instruct your GPU to render a graphic.
+
+The device command queue should indicate whether it accepted the command or whether software needs to retry.
+
+## SERIALIZE — Instruction Synchronization
+
+**Reference:** Chapter 2, PDF page 72.
+
+Intel's `SERIALIZE` instruction establishes a boundary where earlier instructions must finish and prior buffered writes must become globally visible before subsequent instruction fetching and execution proceed.
+
+This becomes important when you introduce:
+
+- Instruction pipelining
+- Write buffers
+- Out-of-order execution
+- Cache memory
+- Multiple CPU cores
+
+You could introduce a simple instruction called:
+```asm
+SYNC
+```
+
+A future implementation could check:
+```
+assign sync_complete =
+    execution_idle &&
+    pipeline_empty &&
+    write_buffer_empty &&
+    memory_idle;
+```
+
+Your CPU would resume instruction fetching once the required previous operations are complete.
+
+For an initial strictly sequential CPU without buffered memory operations, this instruction may require little additional hardware.
+
+## Other advanced technologies
+
+| Technology                  | What it does                                                       | Recommended prerequisite             |
+| --------------------------- | ------------------------------------------------------------------ | ------------------------------------ |
+| PASID                       | Associates device requests with a process address space            | Multitasking OS                      |
+| HLAT                        | Provides hypervisor-managed address translation                    | MMU and virtualization               |
+| TSX                         | Supports transactional execution of memory operations              | Multicore architecture               |
+| Hardware Feedback Interface | Reports performance and energy-efficiency capabilities to software | Scheduler and performance monitoring |
+| RDT                         | Monitors and controls shared cache and memory resources            | Multicore CPU with shared resources  |
+| WBNOINVD                    | Writes modified cache data back without invalidating cache lines   | Write-back cache                     |
+| PCONFIG                     | Configures certain platform-level hardware functions               | Advanced platform architecture       |
